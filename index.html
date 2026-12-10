@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pad Coach</title>
-<meta name="claude:search" content="A drum practice metronome that listens to a practice pad through the microphone and shows whether each stroke lands early or late against the click. Timing lane like a tuner needle, live rushing or dragging verdict, the tempo you are actually playing, silent-bar gap practice, latency calibration and a session timeline. Keeps the screen awake while the metronome runs.">
+<meta name="claude:search" content="A drum practice metronome and speed trainer that listens to a practice pad through the microphone and shows whether each stroke lands early or late against the click. Speed ladder, earn-the-tempo, subdivision pyramid, bursts and endurance exercises, scored block by block, with best clean tempo per note value and a practice log. Keeps the screen awake while it runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday practice tool: focused, quiet, readable from the drum stool
-   IDEA a gum-rubber practice pad fitted with a tuner-style strobe lane
-   PICTURE the timing lane: the click is the centre line, each stroke a dot, early left, late right, older strokes falling away
+   IDEA a gum-rubber practice pad fitted with a tuner-style strobe lane, plus a coach's workout card
+   PICTURE the timing lane: the click is the centre line, the maple average marker leads, strokes fade behind it
    COLOUR rubber charcoal / maple paper ground, maple wood support, signal red downbeat; blue early, orange late, green on time
    TYPE Barlow Condensed for figures + Barlow
-   LAYOUT header with tempo and Start; lane full width; two control panels; session timeline. Phone: stacked */
+   LAYOUT header with tempo and Start; lane full width with exercise progress; exercise card; two control panels; session results. Phone: stacked */
 :root{color-scheme:light dark;--bg:light-dark(#f3eee4,#151716);--panel:light-dark(#fffdf8,#1f2221);--ink:light-dark(#1b1c1b,#ecebe6);--mute:light-dark(#69655d,#9c9c95);--line:light-dark(#dcd4c4,#333735);--wood:light-dark(#a8711f,#e2b56c);--red:light-dark(#d42a1f,#ff5a4a);--early:light-dark(#0a74a8,#55c4f2);--late:light-dark(#c05400,#ff9b3d);--ok:light-dark(#1d874a,#52d18b);--pad:light-dark(#2a2d2c,#0d0f0e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -21,40 +21,59 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(18px,3vw,40px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0}
 h2{font-size:26px;margin:0 0 10px;line-height:1.1}
+h3{font-size:22px;margin:0;line-height:1.1}
 p{margin:0}
 .sub{color:var(--mute)}
 button,select,input{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 button:hover{border-color:var(--wood)}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--wood);outline-offset:2px}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--wood);outline-offset:2px}
 button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
 .top .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between}
 .tempo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tempo .step{width:48px;font-size:24px;padding:0}
 .bpm{display:flex;align-items:baseline;gap:6px}
 .bpm input{width:3.3ch;font:700 clamp(48px,7vw,68px)/1 "Barlow Condensed",sans-serif;background:none;border:0;text-align:right;padding:0;-moz-appearance:textfield}
+.bpm input:disabled{color:var(--ink);opacity:1}
 .bpm input::-webkit-inner-spin-button{display:none}
 .bpm span{color:var(--mute);font-weight:600}
 .go{min-width:150px;min-height:60px;font:700 24px "Barlow Condensed",sans-serif;background:var(--red);color:#fff;border:0}
 .go.on{background:var(--ink);color:var(--bg)}
 .stage{background:var(--pad);color:#ecebe6;--ink:#ecebe6;--mute:#a3a39c;--line:#3a3e3c;--early:#55c4f2;--late:#ff9b3d;--ok:#52d18b;--red:#ff5a4a;--wood:#e2b56c}
 .stage .wrap{display:grid;gap:14px}
+.exline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:15px;color:var(--mute)}
+.exline b{color:var(--wood);font:700 20px "Barlow Condensed",sans-serif}
+.prog{flex:1 1 160px;height:8px;border-radius:4px;background:#3a3e3c;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--wood)}
 .row1{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
 .verdict{font:700 clamp(30px,4.6vw,46px)/1.05 "Barlow Condensed",sans-serif}
 .verdict small{display:block;font:400 16px Barlow,sans-serif;color:var(--mute);margin-top:4px}
-.lights{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.lights i{display:block;width:14px;height:14px;border-radius:50%;background:#3a3e3c;transition:background .05s}
-.lights i.b{width:26px;height:26px}
+.side{display:grid;gap:8px;justify-items:end}
+.stick{font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.12em;color:var(--wood);white-space:nowrap}
+.lights{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lights i{display:block;width:24px;height:24px;border-radius:50%;background:#3a3e3c;transition:background .05s}
 .lights i.on{background:var(--wood)}
-.lights i.b.d.on{background:var(--red)}
-.lights em{font-style:normal;color:var(--mute);margin-left:8px;font-size:14px;min-width:7em}
+.lights i.d.on{background:var(--red)}
+.lights em{font-style:normal;color:var(--mute);margin-left:4px;font-size:14px;min-width:6em}
 .fig{position:relative;height:clamp(230px,34vh,330px)}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%}
 .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;gap:12px}
-.ends b{color:var(--early)}.ends b+b,.ends span:last-child b{color:var(--late)}
+.ends span:first-child b{color:var(--early)}.ends span:last-child b{color:var(--late)}
+.exb .wrap{display:grid;gap:16px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tabs button{flex:none}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.excard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px 32px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.excard p{color:var(--mute);margin-top:6px;max-width:60ch}
+.pb{margin-top:12px;font-size:15px}
+.pb b{font:700 20px "Barlow Condensed",sans-serif}
+.ff{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5em,1fr));gap:12px;align-content:start}
+.ff label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.ff input,.ff select,.lat input{min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .grid2 .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:14px;align-content:start}
 .f{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:center}
@@ -72,7 +91,7 @@ input[type=range]{width:100%;accent-color:var(--wood);height:44px}
 .pad{width:18px;height:18px;border-radius:50%;background:var(--line);flex:none}
 .pad.hit{background:var(--red)}
 .lat{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.lat input{width:6em;min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:right}
+.lat input{width:6em;text-align:right}
 .msg{font-size:15px;color:var(--mute);min-height:1.5em}
 .msg.err{color:var(--red)}
 ol{margin:0;padding-left:1.3em;color:var(--mute);font-size:15px}
@@ -84,9 +103,22 @@ ol li{margin:3px 0}
 .tl{height:240px}
 .head2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .note{font-size:14px;color:var(--mute)}
+.res{margin:8px 0 22px}
+.res>p{color:var(--mute);margin:4px 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:right;font-weight:600;color:var(--mute);font-size:14px;padding:6px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.y{color:var(--ok);font-weight:600}
+td.n{color:var(--mute)}
+tr.best td{background:color-mix(in srgb,var(--wood) 14%,transparent)}
+details{margin-top:18px}
+summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44px;display:flex;align-items:center}
 .warn{background:var(--red);color:#fff;padding:12px max(5vw,16px);display:none}
+@media(max-width:860px){.excard{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.grid2 .wrap{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.f{grid-template-columns:minmax(0,1fr)}.f>label,.f>span{font-size:14px}.go{flex:1}.top .wrap{gap:12px}}
+@media(max-width:600px){.f{grid-template-columns:minmax(0,1fr)}.f>label,.f>span{font-size:14px}.go{flex:1}.top .wrap{gap:12px}.side{justify-items:start}table{font-size:13px}th,td{padding:6px 5px}.rt th:nth-child(3),.rt td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){.lights i,.meter b{transition:none}}
 </style>
 </head>
@@ -104,23 +136,33 @@ ol li{margin:3px 0}
 </div></header>
 
 <section class="band stage"><div class="wrap">
+  <div class="exline"><b id="exNow">Free play</b><span id="exStep"></span><div class="prog"><i id="prog"></i></div><span id="exLast"></span></div>
   <div class="row1">
     <div class="verdict" id="verdict">Locked in<small id="vsub">Example session. Press Start or Space to play.</small></div>
-    <div class="lights" id="lights"></div>
+    <div class="side"><div class="stick" id="stick"></div><div class="lights" id="lights"></div></div>
   </div>
   <div class="fig"><canvas id="lane"></canvas></div>
   <div class="ends"><span><b>Rushing</b> · early</span><span>late · <b>Dragging</b></span></div>
 </div></section>
 
-<section class="band grid2"><div class="wrap">
+<section class="band exb"><div class="wrap">
+  <h2 style="margin:0">Exercise</h2>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="excard">
+    <div><h3 id="exName"></h3><p id="exDesc"></p><div class="pb" id="rule"></div><div class="pb" id="pb"></div></div>
+    <div class="ff" id="ff"></div>
+  </div>
+</div></section>
+
+<section class="band grid2" style="padding-top:0"><div class="wrap">
   <div class="panel">
     <h2>Metronome</h2>
     <div class="f"><span>Beats per bar</span><div class="seg" id="barSeg"></div></div>
-    <div class="f"><span>Measure to</span><div class="seg" id="subSeg"></div></div>
+    <div class="f"><span>Notes</span><div class="seg" id="subSeg"></div></div>
     <label class="chk"><input type="checkbox" id="subClick"> Click the subdivisions too</label>
     <label class="chk"><input type="checkbox" id="accent"> Accent beat one</label>
     <label class="chk"><input type="checkbox" id="countIn"> One bar count-in</label>
-    <div class="f"><label for="gap">Silent bars</label><select id="gap">
+    <div class="f"><label for="gap">Silent bars (free play)</label><select id="gap">
       <option value="0">Off, click every bar</option><option value="1-1">Play 1, silent 1</option><option value="2-2">Play 2, silent 2</option><option value="4-4">Play 4, silent 4</option><option value="3-1">Play 3, silent 1</option></select></div>
     <div class="f"><label for="vol">Click volume</label><input type="range" id="vol" min="0" max="1" step="0.01"></div>
   </div>
@@ -134,22 +176,28 @@ ol li{margin:3px 0}
     <ol>
       <li>Wear headphones so the mic hears only your pad, not the click.</li>
       <li>Set sensitivity so the red dot lights on every stroke and stays dark when you're still. The red mark on the meter is the trigger level.</li>
-      <li><b>Loopback</b>: hold one earcup against the mic and press it; it measures your system's delay. Bluetooth headphones need this most. <b>Tap along</b>: play 16 quarter notes as tight as you can after the 4-beat count-in.</li>
+      <li><b>Loopback</b>: take the headphones off and hold one speaker against the phone's mic (the holes on its bottom edge), then press it. <b>Tap along</b>: headphones on, play 16 quarter notes after the 4-beat count-in.</li>
     </ol>
   </div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" style="padding-top:0"><div class="wrap">
   <div class="head2"><h2>This session</h2><div style="display:flex;gap:8px"><button id="copy">Copy summary</button><button id="reset">Clear</button></div></div>
   <div class="stats">
     <div><div class="num" id="sHits">0</div><span>strokes</span></div>
-    <div><div class="num" id="sMean">0 ms</div><span>average, last 16</span></div>
-    <div><div class="num" id="sSd">±0 ms</div><span>spread, last 16</span></div>
+    <div><div class="num" id="sMean">0 ms</div><span id="sMeanL">average, last bar</span></div>
+    <div><div class="num" id="sSd">±0 ms</div><span>spread, last bar</span></div>
     <div><div class="num" id="sIn">0%</div><span>within ±10 ms, session</span></div>
     <div><div class="num" id="sTempo">–</div><span>tempo you're playing</span></div>
   </div>
+  <div class="res" id="res" hidden><h3 id="resTitle"></h3><p id="resLine"></p>
+    <div class="scroll"><table class="rt"><thead><tr><th>Block</th><th>Tempo</th><th>Notes</th><th>Hit</th><th>Average</th><th>Spread</th><th>Clean</th></tr></thead><tbody id="resBody"></tbody></table></div></div>
   <div class="fig tl"><canvas id="tl"></canvas></div>
-  <p class="note" id="tlNote">Every stroke, early below the line, late above. Hollow dots were played in silent bars. The maple line is your running average.</p>
+  <p class="note">Every stroke, early below the line, late above; long sessions are averaged into 300 points. Hollow dots were played in silent bars. Tempo changes are marked along the top. The maple line is your running average.</p>
+  <details id="logBox"><summary>Practice log</summary>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Exercise</th><th>Best clean</th><th>Clean blocks</th><th>Average</th><th>Spread</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    <p class="note" style="margin-top:8px">Saved in this browser only. <button id="clearLog" style="min-height:36px;margin-left:8px">Clear log</button></p>
+  </details>
 </div></section>
 
 <span id="probe" hidden></span>
@@ -157,11 +205,56 @@ ol li{margin:3px 0}
 {
 const $=id=>document.getElementById(id);
 const KEY='padcoach.v1';
-const DEF={bpm:90,bar:4,sub:1,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null};
+const DEF={bpm:90,bar:4,sub:4,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null,mode:'earn',clean:'normal',stick:'RL',
+  lFrom:80,lTo:120,lStep:4,lBars:4,eFrom:90,eStep:3,eBars:4,eMin:5,pBars:2,pTop:8,bPat:'4-8',bBars:2,bCyc:8,dMin:3,pb:{},log:[]};
 let S=DEF;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const R=60; // ms shown either side of the click
+const SUBS=[1,2,3,4,6,8];
+const SUBN={1:'quarters',2:'8ths',3:'triplets',4:'16ths',6:'sextuplets',8:'32nds'};
+const Cap=s=>s[0].toUpperCase()+s.slice(1);
+const CLEAN={strict:{a:5,s:8,n:.95},normal:{a:10,s:12,n:.9},loose:{a:15,s:18,n:.85}};
+const STICK={none:'',RL:'R L R L',RRLL:'R R L L',PD:'R L R R  L R L L',PDD:'R L R R L L'};
+
+/* ---------- exercises ---------- */
+const num=(k,label,min,max,step)=>({k,label,type:'num',min,max,step:step||1});
+const sel=(k,label,opts)=>({k,label,type:'sel',opts});
+const fNotes=sel('sub','Notes',SUBS.slice(1).map(v=>[v,Cap(SUBN[v])]));
+const fTempo=num('bpm','Tempo (BPM)',30,300);
+const fClean=sel('clean','Clean means',[['strict','Strict'],['normal','Normal'],['loose','Loose']]);
+const fStick=sel('stick','Sticking guide',[['none','None'],['RL','Singles'],['RRLL','Doubles'],['PD','Paradiddles'],['PDD','Paradiddle-diddles']]);
+const EX={
+  earn:{name:'Earn the tempo',desc:'The tempo goes up only after a clean block: you hit enough of the notes, your average sits near the click and your spread is tight. Two blocks in a row that aren’t clean drop it back one step. This finds your real top speed, not the one you can fake.',
+    fields:[fNotes,num('eFrom','Start (BPM)',30,300),sel('eStep','Step up',[[2,'+2 BPM'],[3,'+3 BPM'],[4,'+4 BPM'],[5,'+5 BPM']]),sel('eBars','Block',[[2,'2 bars'],[4,'4 bars'],[8,'8 bars']]),sel('eMin','Length',[[3,'3 min'],[5,'5 min'],[10,'10 min'],[15,'15 min']]),fClean,fStick],
+    bar(i,st,el){
+      if(i===0){st.bpm=S.eFrom;st.block=0;st.fails=0}
+      else if(i%S.eBars===0){
+        if(el>=S.eMin*60)return null;
+        const r=evalBlock(st.block,ac.currentTime-S.lat/1000-.03);st.last=r;
+        if(r.clean){st.bpm=Math.min(300,st.bpm+S.eStep);st.fails=0}else if(++st.fails>=2){st.bpm=Math.max(30,st.bpm-S.eStep);st.fails=0}
+        st.block++}
+      return{bpm:st.bpm,sub:S.sub,block:st.block,step:'Block '+(st.block+1)+' · '+Cap(SUBN[S.sub]),prog:el/(S.eMin*60)}}},
+  ladder:{name:'Speed ladder',desc:'Climbs from one tempo to another in fixed steps, a few bars at each. Every step is scored, so the table shows exactly where your timing starts to fall apart. Set the top a little above your comfortable speed.',
+    fields:[fNotes,num('lFrom','From (BPM)',30,300),num('lTo','To (BPM)',30,300),sel('lStep','Step',[[2,'2 BPM'],[4,'4 BPM'],[5,'5 BPM'],[8,'8 BPM'],[10,'10 BPM']]),sel('lBars','Bars per step',[[2,'2'],[4,'4'],[8,'8']]),fClean,fStick],
+    bar(i){const dir=S.lTo>=S.lFrom?1:-1,steps=Math.floor(Math.abs(S.lTo-S.lFrom)/S.lStep)+1,j=Math.floor(i/S.lBars);if(j>=steps)return null;
+      return{bpm:S.lFrom+dir*j*S.lStep,sub:S.sub,block:j,step:'Step '+(j+1)+' of '+steps+' · '+Cap(SUBN[S.sub]),prog:i/(steps*S.lBars)}}},
+  pyramid:{name:'Subdivision pyramid',desc:'One tempo; the notes get denser, 8ths, triplets, 16ths, sextuplets, 32nds, then back down. It trains changing gear without rushing into the faster value or dragging out of it, which is where most speed falls apart.',
+    fields:[fTempo,sel('pTop','Top value',[[4,'16ths'],[6,'Sextuplets'],[8,'32nds']]),sel('pBars','Bars per value',[[1,'1'],[2,'2'],[4,'4']]),fClean,fStick],
+    bar(i){const up=[2,3,4,6,8].filter(v=>v<=S.pTop),seq=up.concat(up.slice(0,-1).reverse()),j=Math.floor(i/S.pBars);if(j>=seq.length)return null;
+      return{bpm:S.bpm,sub:seq[j],block:j,step:Cap(SUBN[seq[j]])+' · '+(j+1)+' of '+seq.length,prog:i/(seq.length*S.pBars)}}},
+  bursts:{name:'Bursts',desc:'Switches between a comfortable value and a fast one at the same tempo. Short bursts let you play above the speed you can hold, then recover before you tense up. Raise the tempo when the fast bars come out clean.',
+    fields:[fTempo,sel('bPat','Pattern',[['2-4','8ths ↔ 16ths'],['4-6','16ths ↔ sextuplets'],['4-8','16ths ↔ 32nds'],['2-8','8ths ↔ 32nds']]),sel('bBars','Bars each',[[1,'1'],[2,'2'],[4,'4']]),sel('bCyc','Rounds',[[4,'4'],[8,'8'],[16,'16']]),fClean,fStick],
+    bar(i){const [lo,hi]=S.bPat.split('-').map(Number),j=Math.floor(i/S.bBars);if(j>=2*S.bCyc)return null;const sub=j%2?hi:lo;
+      return{bpm:S.bpm,sub,block:j,step:(j%2?'Burst: ':'Recover: ')+SUBN[sub]+' · round '+(Math.floor(j/2)+1)+' of '+S.bCyc,prog:i/(2*S.bCyc*S.bBars)}}},
+  endurance:{name:'Endurance',desc:'One tempo, one note value, several minutes without stopping. It’s scored minute by minute, so you see when you start to tire, drift or tense up. Pick a tempo about 10% under your best clean one.',
+    fields:[fTempo,fNotes,sel('dMin','Length',[[1,'1 min'],[2,'2 min'],[3,'3 min'],[5,'5 min'],[10,'10 min']]),fClean,fStick],
+    bar(i,st,el){if(i>0&&el>=S.dMin*60)return null;const m=Math.floor(el/60);
+      return{bpm:S.bpm,sub:S.sub,block:m,blockName:'Minute '+(m+1),step:'Minute '+(m+1)+' of '+S.dMin+' · '+Cap(SUBN[S.sub]),prog:el/(S.dMin*60)}}},
+  free:{name:'Free play',desc:'Your click, your rules: set tempo and notes, and use silent bars in the metronome settings to check you hold time on your own. Nothing is scored block by block.',
+    fields:[fTempo,fNotes,fStick],
+    bar(i){return{bpm:S.bpm,sub:S.sub,muted:gapMuted(i),step:Cap(SUBN[S.sub])}}}
+};
 
 const WORKLET=`class O extends AudioWorkletProcessor{
 constructor(){super();this.px=0;this.hp=0;this.f=0;this.s=0;this.hold=0;this.th=.02;this.refr=.06;this.pk=0;this.n=0;this.port.onmessage=e=>Object.assign(this,e.data)}
@@ -172,18 +265,19 @@ if(this.hold>0)this.hold--;else if(this.f>this.th&&this.f>this.s*2.5){this.port.
 this.n+=c.length;if(this.n>sr*.04){this.port.postMessage({lvl:this.pk});this.pk=0;this.n=0}return true}}
 registerProcessor('onset',O)`;
 
-let ac=null,node=null,bufs=null,running=false,timer=null,next=0,tick=0,ticks=[],flashes=[];
+let ac=null,node=null,bufs=null,running=false,timer=null,next=0,ticks=[],flashes=[];
 let hits=[],example=true,mode='play',calib=null,level=0,hitFlash=0,taps=[];
+let barN=0,k=0,cur=null,plans=[],exSt={},exStart=0,tickId=0,blk={},runMode='free',endTimer=null,lock=null,curShown=null;
 
 /* ---------- audio ---------- */
 function blip(f,dur,amp,noise){const sr=ac.sampleRate,n=Math.floor(sr*dur),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);
   for(let i=0;i<n;i++){const t=i/sr,e=Math.exp(-t*70);d[i]=amp*e*(noise?Math.random()*2-1:Math.sin(2*Math.PI*f*t))}return b}
 function play(buf,t,v){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf;g.gain.value=v;s.connect(g).connect(ac.destination);s.start(t)}
 const thFromSens=s=>10**(-0.5-s*2.5);
-function sendDet(){if(node)node.port.postMessage({th:thFromSens(S.sens),refr:Math.min(0.07,0.5*60/S.bpm/S.sub)})}
+function sendDet(bpm,sub){if(node)node.port.postMessage({th:thFromSens(S.sens),refr:Math.min(0.07,0.5*60/(bpm||S.bpm)/(sub||S.sub))})}
 async function ensureAudio(){
   if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-    bufs={acc:blip(1600,.06,1),beat:blip(1000,.06,.75),sub:blip(720,.04,.4),cal:blip(0,.03,1,true)}}
+    bufs={acc:blip(1600,.06,1),beat:blip(1000,.06,.75),sub:blip(720,.04,.4),cal:blip(0,.03,1,true),end:blip(2000,.25,.8)}}
   if(ac.state==='suspended')await ac.resume();
   if(!node){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomic');
@@ -199,39 +293,57 @@ async function ensureAudio(){
 }
 function audioErr(e){const w=$('warn');w.style.display='block';
   w.textContent=e&&e.name==='NotAllowedError'?'Microphone access was refused. Allow the microphone for this page in your browser, then press Start again.'
-   :'The microphone is not available here. Open this file directly in Chrome, Edge, Firefox or Safari (not inside another app’s preview) and allow the microphone.'}
-
-const gapMuted=n=>{if(S.gap==='0'||n<0)return false;const [a,b]=S.gap.split('-').map(Number);return n%(a+b)>=a};
-function sched(){
-  while(next<ac.currentTime+0.12){
-    const tpb=S.bar*S.sub,k=tick%tpb,barN=Math.floor(tick/tpb),iv=60/S.bpm/S.sub;
-    const counting=S.countIn&&barN===0,muted=!counting&&gapMuted(barN-(S.countIn?1:0));
-    if(!muted){
-      if(k===0)play(S.accent?bufs.acc:bufs.beat,next,S.vol);
-      else if(k%S.sub===0)play(bufs.beat,next,S.vol);
-      else if(S.subClick)play(bufs.sub,next,S.vol*.8);
-    }
-    const x={t:next,k,iv,muted,counting,tpb};ticks.push(x);flashes.push(x);
-    if(ticks.length>64)ticks.shift();
-    next+=iv;tick++;
-  }
-}
-async function start(){
-  try{await ensureAudio()}catch(e){audioErr(e);return}
-  $('warn').style.display='none';
-  if(mode!=='play')return;
-  if(example){hits=[];example=false}
-  ticks=[];flashes=[];tick=0;next=ac.currentTime+0.15;running=true;wake(true);
-  sched();timer=setInterval(sched,25);
-  $('go').textContent='Stop';$('go').classList.add('on');buildLights();render();
-}
-let lock=null;
+   :'The microphone is not available here. Open this page in Chrome, Edge, Firefox or Safari and allow the microphone.'}
 async function wake(on){
   try{if(on&&!lock&&'wakeLock' in navigator){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}
     else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch(e){lock=null}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wake(true);if(ac&&ac.state!=='running')ac.resume()}});
-function stop(){running=false;wake(false);clearInterval(timer);$('go').textContent='Start';$('go').classList.remove('on');setLights(-1,'')}
+
+/* ---------- scheduler: one plan per bar ---------- */
+const gapMuted=n=>{if(S.gap==='0'||n<0)return false;const [a,b]=S.gap.split('-').map(Number);return n%(a+b)>=a};
+function planFor(i){if(plans[i]===undefined){const el=i===0?0:next-exStart;plans[i]=EX[runMode].bar(i,exSt,el)}return plans[i]}
+function sched(){
+  while(running&&next<ac.currentTime+0.12){
+    if(k===0){
+      const ci=S.countIn&&barN===0;
+      if(!ci&&barN===(S.countIn?1:0))exStart=next;
+      const p=planFor(ci?0:barN-(S.countIn?1:0));
+      if(!p){finishAt(next);return}
+      cur=ci?{bpm:p.bpm,sub:1,counting:true,step:'Count-in',prog:0}:Object.assign({muted:false},p);
+      sendDet(cur.bpm,cur.sub);
+    }
+    const tpb=S.bar*cur.sub,iv=60/cur.bpm/cur.sub;
+    if(!cur.muted){
+      if(k===0)play(S.accent?bufs.acc:bufs.beat,next,S.vol);
+      else if(k%cur.sub===0)play(bufs.beat,next,S.vol);
+      else if(S.subClick)play(bufs.sub,next,S.vol*.8);
+    }
+    const x={t:next,k,iv,sub:cur.sub,bpm:cur.bpm,muted:!!cur.muted,counting:!!cur.counting,block:cur.block,id:tickId++,plan:cur};
+    ticks.push(x);flashes.push(x);if(ticks.length>128)ticks.shift();
+    if(x.block!=null&&!x.counting&&!x.muted){const b=blk[x.block]||(blk[x.block]={bpm:cur.bpm,sub:cur.sub,name:cur.blockName,t:[]});b.t.push(x.t)}
+    next+=iv;k++;if(k>=tpb){k=0;barN++}
+  }
+}
+function finishAt(t){clearInterval(timer);timer=null;play(bufs.end,t,S.vol);
+  endTimer=setTimeout(()=>stop(true),Math.max(0,(t-ac.currentTime)*1000+S.lat+400))}
+async function start(){
+  try{await ensureAudio()}catch(e){audioErr(e);return}
+  $('warn').style.display='none';
+  if(mode!=='play')return;
+  hits=[];example=false;ticks=[];flashes=[];plans=[];exSt={};blk={};barN=0;k=0;tickId=0;cur=null;curShown=null;
+  runMode=S.mode;next=ac.currentTime+0.15;exStart=next;running=true;
+  sched();timer=setInterval(sched,25);wake(true);
+  $('go').textContent='Stop';$('go').classList.add('on');lockControls(true);buildLights();render();
+}
+function stop(done){
+  if(!running)return;
+  running=false;clearInterval(timer);clearTimeout(endTimer);timer=null;wake(false);
+  $('go').textContent='Start';$('go').classList.remove('on');lockControls(false);setLights(-1,'');$('bpm').value=S.bpm;
+  if(runMode!=='free'){const r=results();if(r.rows.length){logRun(r,done);}renderResults();showStatus(null,done?'Finished':'Stopped')}
+}
+function lockControls(on){const ex=on&&runMode!=='free';for(const id of['bpm','minus','plus','tap'])$(id).disabled=ex;
+  document.querySelectorAll('#tabs button,#ff input,#ff select').forEach(e=>e.disabled=on)}
 
 /* ---------- detection ---------- */
 function onMsg(e){const m=e.data;if(m.lvl!=null){level=m.lvl;return}if(m.onset!=null)onHit(m.onset)}
@@ -242,47 +354,46 @@ function onHit(t){
   const h=t-S.lat/1000;let best=null;
   for(const x of ticks)if(!best||Math.abs(x.t-h)<Math.abs(best.t-h))best=x;
   if(!best||best.counting||Math.abs(h-best.t)>best.iv/2)return;
-  hits.push({t:h,off:(h-best.t)*1000,muted:best.muted});
-  if(hits.length>2000)hits.shift();
+  hits.push({t:h,off:(h-best.t)*1000,muted:best.muted,id:best.id,block:best.block,bpm:best.bpm,sub:best.sub});
+  if(hits.length>60000)hits.shift();
   render();
 }
 
-/* ---------- calibration ---------- */
-async function calibrate(kind){
-  try{await ensureAudio()}catch(e){audioErr(e);return}
-  if(running)stop();
-  const n=kind==='loop'?10:20,iv=kind==='loop'?0.7:60/S.bpm,t0=ac.currentTime+0.5,clicks=[];
-  for(let i=0;i<n;i++){const t=t0+i*iv;clicks.push(t);play(kind==='loop'?bufs.cal:(i%4===0?bufs.acc:bufs.beat),t,kind==='loop'?1:S.vol)}
-  calib={hits:[]};mode=kind;
-  msg(kind==='loop'?'Listening for 10 clicks. Keep the earcup on the mic…':'Count-in 4, then play 16 quarter notes on the click…');
-  setTimeout(()=>{
-    const used=new Set(),d=[];
-    for(const h of calib.hits){let c=-1;
-      if(kind==='loop'){for(let i=0;i<n;i++)if(clicks[i]<=h&&h-clicks[i]<0.5)c=i}
-      else{let bd=1e9;for(let i=4;i<n;i++){const x=Math.abs(h-clicks[i]);if(x<bd&&x<iv/2){bd=x;c=i}}}
-      if(c>=0&&!used.has(c)){used.add(c);d.push(h-clicks[c])}}
-    calib=null;mode='play';
-    const need=kind==='loop'?6:8;
-    if(d.length<need){msg('Only caught '+d.length+' clicks, so nothing changed. '+(kind==='loop'?'Raise sensitivity or press the earcup closer to the mic.':'Raise sensitivity and play a little louder.'),true);return}
-    d.sort((a,b)=>a-b);const med=d[d.length>>1]*1000;
-    S.lat=Math.round(med);$('lat').value=S.lat;save();
-    msg('Latency set to '+S.lat+' ms from '+d.length+' '+(kind==='loop'?'clicks':'strokes')+'.');
-  },(0.5+n*iv+0.6)*1000);
+/* ---------- scoring ---------- */
+function evalBlock(b,cutoff){
+  const B=blk[b];if(!B)return{exp:0,got:0,mean:0,sd:0,clean:false};
+  const exp=B.t.filter(t=>t<=cutoff).length,seen=new Set(),hs=[];
+  for(const h of hits)if(h.block===b&&!seen.has(h.id)){seen.add(h.id);hs.push(h.off)}
+  const n=hs.length,mean=n?hs.reduce((a,v)=>a+v,0)/n:0,sd=n>1?Math.sqrt(hs.reduce((a,v)=>a+(v-mean)**2,0)/(n-1)):0;
+  const got=exp?Math.min(1,n/exp):0,c=CLEAN[S.clean];
+  const why=got<c.n?'missed notes':Math.abs(mean)>c.a?(mean<0?'rushing':'dragging'):sd>c.s?'uneven':'';
+  return{exp,got,mean,sd,clean:exp>0&&!why,why}
 }
-function msg(t,err){const m=$('msg');m.textContent=t;m.classList.toggle('err',!!err)}
+function results(){
+  const rows=Object.keys(blk).map(Number).sort((a,b)=>a-b).map(b=>Object.assign({b},blk[b],evalBlock(b,Infinity))).filter(r=>r.exp>0);
+  const best={};for(const r of rows)if(r.clean&&(!best[r.sub]||r.bpm>best[r.sub]))best[r.sub]=r.bpm;
+  return{rows,best}
+}
+function logRun(r,done){
+  const fresh=[];for(const s in r.best){if(!S.pb[s]||r.best[s]>S.pb[s]){S.pb[s]=r.best[s];fresh.push(s)}}
+  const all=hits.filter(h=>h.block!=null),m=all.length?all.reduce((a,h)=>a+h.off,0)/all.length:0,sd=all.length>1?Math.sqrt(all.reduce((a,h)=>a+(h.off-m)**2,0)/(all.length-1)):0;
+  const d=new Date(),ds=d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  S.log.unshift({d:ds,ex:EX[runMode].name+(done?'':' (stopped)'),best:Object.keys(r.best).map(s=>r.best[s]+' '+SUBN[s]).join(', ')||'none',clean:r.rows.filter(x=>x.clean).length+' of '+r.rows.length,m:Math.round(m),sd:Math.round(sd)});
+  S.log=S.log.slice(0,100);save();renderLog();renderPB(fresh);
+}
 
-/* ---------- stats ---------- */
+/* ---------- stats & render ---------- */
 function stats(){
-  const last=hits.slice(-16),n=last.length,mean=n?last.reduce((a,h)=>a+h.off,0)/n:0;
+  const lh=hits[hits.length-1],win=Math.max(16,S.bar*((lh&&lh.sub)||S.sub));
+  const last=hits.slice(-win),n=last.length,mean=n?last.reduce((a,h)=>a+h.off,0)/n:0;
   const sd=n>1?Math.sqrt(last.reduce((a,h)=>a+(h.off-mean)**2,0)/(n-1)):0;
   const inb=hits.length?hits.filter(h=>Math.abs(h.off)<=10).length/hits.length:0;
-  let tempo=null;
-  if(n>=8&&last[n-1].t-last[0].t>2.5){const mt=last.reduce((a,h)=>a+h.t,0)/n;let num=0,den=0;
-    for(const h of last){num+=(h.t-mt)*(h.off-mean);den+=(h.t-mt)**2}
-    const slope=num/den;tempo=S.bpm/(1+slope/1000)}
-  return{n,mean,sd,inb,tempo}
+  let tempo=null;const bpm=n?last[n-1].bpm||S.bpm:S.bpm;
+  if(n>=8&&last[n-1].t-last[0].t>2.5&&last.every(h=>(h.bpm||S.bpm)===bpm)){const mt=last.reduce((a,h)=>a+h.t,0)/n;let nu=0,de=0;
+    for(const h of last){nu+=(h.t-mt)*(h.off-mean);de+=(h.t-mt)**2}tempo=bpm/(1+nu/de/1000)}
+  return{n,mean,sd,inb,tempo,bpm}
 }
-const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v));
+const sgn=v=>{v=Math.round(v);return(v>0?'+':v<0?'−':'')+Math.abs(v)};
 function render(){
   const s=stats();
   $('sHits').textContent=hits.length;
@@ -295,11 +406,32 @@ function render(){
   else if(Math.abs(s.mean)<5){head='Locked in';col='var(--ok)';sub='Average '+sgn(s.mean)+' ms over the last '+s.n+' strokes, spread ±'+Math.round(s.sd)+' ms.'}
   else if(s.mean<0){head='Rushing, '+Math.round(-s.mean)+' ms ahead';col='var(--early)';sub='You’re landing before the click. Relax into the beat.'}
   else{head='Dragging, '+Math.round(s.mean)+' ms behind';col='var(--late)';sub='You’re landing after the click. Anticipate a touch.'}
-  if(s.tempo){const d=s.tempo-S.bpm;if(Math.abs(d)>=0.6)sub+=' You’re '+(d>0?'speeding up':'slowing down')+': playing about '+s.tempo.toFixed(1)+' BPM.'}
-  if(example)sub='Example session. Press Start or Space to play.';
+  if(s.tempo){const d=s.tempo-s.bpm;if(Math.abs(d)>=0.6)sub+=' You’re '+(d>0?'speeding up':'slowing down')+': playing about '+s.tempo.toFixed(1)+' BPM.'}
+  if(example)sub='Example session. Pick an exercise below, then press Start or Space.';
   v.firstChild.nodeValue=head;v.style.color=col;$('vsub').textContent=sub;
   drawLane();drawTl();
 }
+function showStatus(p,end){
+  const ex=EX[running?runMode:S.mode];$('exNow').textContent=ex.name;
+  if(end){$('exStep').textContent=end+'. Results are below.';$('prog').style.width='100%';$('exLast').textContent='';return}
+  if(!p){$('exStep').textContent=running?'':'Ready. Press Start or Space.';$('prog').style.width='0';$('exLast').textContent='';return}
+  $('exStep').textContent=p.counting?'Count-in at '+p.bpm+' BPM':p.step+(runMode==='free'?'':' · '+p.bpm+' BPM');
+  $('prog').style.width=Math.min(100,(p.prog||0)*100)+'%';
+  const L=exSt.last;$('exLast').textContent=runMode==='earn'&&L&&!p.counting?'Last block: '+(L.clean?'clean, tempo up':'not clean ('+L.why+')'):'';
+}
+function renderResults(){
+  const r=results(),box=$('res');box.hidden=!r.rows.length||runMode==='free';if(box.hidden)return;
+  const top={};for(const s in r.best)top[s]=r.best[s];
+  $('resTitle').textContent=EX[runMode].name+': '+r.rows.filter(x=>x.clean).length+' of '+r.rows.length+' blocks clean';
+  $('resLine').textContent=Object.keys(r.best).length?'Best clean tempo: '+Object.keys(r.best).map(s=>r.best[s]+' BPM '+SUBN[s]).join(', ')+'.':'No clean block yet. Drop the start tempo, or loosen what counts as clean.';
+  $('resBody').innerHTML=r.rows.map(x=>'<tr class="'+(x.clean&&top[x.sub]===x.bpm?'best':'')+'"><td>'+(x.name||'Block '+(x.b+1))+'</td><td>'+x.bpm+'</td><td>'+SUBN[x.sub]+'</td><td>'+Math.round(x.got*100)+'%</td><td>'+sgn(x.mean)+' ms</td><td>±'+Math.round(x.sd)+' ms</td><td class="'+(x.clean?'y':'n')+'">'+(x.clean?'Yes':x.why)+'</td></tr>').join('');
+}
+function renderPB(fresh){
+  const ks=Object.keys(S.pb).map(Number).sort((a,b)=>a-b);
+  $('pb').innerHTML=ks.length?'Your best clean tempo: '+ks.map(s=>'<b>'+Number(S.pb[s])+'</b> '+SUBN[s]+((fresh||[]).includes(String(s))?' (new best)':'')).join(' · '):'Your best clean tempos will show here after your first exercise.';
+}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function renderLog(){$('logBody').innerHTML=S.log.length?S.log.map(l=>'<tr><td>'+esc(l.d)+'</td><td>'+esc(l.ex)+'</td><td>'+esc(l.best)+'</td><td>'+esc(l.clean)+'</td><td>'+sgn(+l.m||0)+' ms</td><td>±'+esc(l.sd)+' ms</td></tr>').join(''):'<tr><td colspan="6">No exercises yet.</td></tr>'}
 
 /* ---------- drawing ---------- */
 const probe=$('probe');
@@ -335,12 +467,19 @@ function drawLane(){
 function drawTl(){
   const c=$('tl'),[x,W,H]=fit(c);if(!W)return;
   const C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),ok:col('--ok'),early:col('--early'),late:col('--late'),wood:col('--wood')};
-  const L=52,top=10,bot=H-10,mid=(top+bot)/2,Y=o=>mid-Math.max(-R,Math.min(R,o))/R*(mid-top-6);
+  const L=52,top=26,bot=H-10,mid=(top+bot)/2,Y=o=>mid-Math.max(-R,Math.min(R,o))/R*(mid-top-6);
   x.fillStyle=C.ok;x.globalAlpha=.12;x.fillRect(L,Y(10),W-L,Y(-10)-Y(10));x.globalAlpha=1;
   x.font='14px Barlow, sans-serif';x.textAlign='right';x.textBaseline='middle';
   for(const m of[-50,-25,0,25,50]){x.strokeStyle=C.line;x.lineWidth=m?1:2;x.beginPath();x.moveTo(L,Y(m));x.lineTo(W,Y(m));x.stroke();x.fillStyle=C.mute;x.fillText(m?sgn(m):'0 ms',L-8,Y(m))}
-  const pts=hits.slice(-300),n=pts.length;if(!n)return;
+  let pts=hits;
+  if(pts.length>300){const st=pts.length/300,b=[];for(let i=0;i<300;i++){const seg=pts.slice(Math.floor(i*st),Math.floor((i+1)*st));
+    b.push({off:seg.reduce((a,h)=>a+h.off,0)/seg.length,muted:seg[0].muted,block:seg[0].block,bpm:seg[0].bpm,sub:seg[0].sub})}pts=b}
+  const n=pts.length;if(!n)return;
   const X=i=>L+10+(n===1?0:i/(n-1))*(W-L-20),r=n>120?3:4.5;
+  let lastLab=-1e9;x.textAlign='left';x.textBaseline='top';
+  for(let i=0;i<n;i++){const p=pts[i],q=pts[i-1];
+    if(p.block!=null&&(!q||q.bpm!==p.bpm||q.sub!==p.sub)){const xx=X(i);x.strokeStyle=C.line;x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(xx,top-4);x.lineTo(xx,bot);x.stroke();x.setLineDash([]);
+      if(xx-lastLab>54&&xx<W-30){x.fillStyle=C.mute;x.fillText(String(p.bpm)+(q&&q.sub!==p.sub||!q?' '+SUBN[p.sub]:''),xx+3,2);lastLab=xx+(q&&q.sub!==p.sub||!q?70:0)}}}
   for(let i=0;i<n;i++){const h=pts[i];x.fillStyle=x.strokeStyle=dotCol(h.off,C);x.lineWidth=1.5;x.beginPath();x.arc(X(i),Y(h.off),r,0,7);h.muted?x.stroke():x.fill()}
   x.strokeStyle=C.wood;x.lineWidth=3.5;x.beginPath();
   for(let i=0;i<n;i++){const w=pts.slice(Math.max(0,i-7),i+1),m=w.reduce((a,h)=>a+h.off,0)/w.length;i?x.lineTo(X(i),Y(m)):x.moveTo(X(i),Y(m))}
@@ -348,46 +487,85 @@ function drawTl(){
 }
 
 /* ---------- beat lights ---------- */
-function buildLights(){const tpb=S.bar*S.sub;let h='';for(let k=0;k<tpb;k++)h+='<i class="'+(k%S.sub===0?'b':'')+(k===0?' d':'')+'"></i>';$('lights').innerHTML=h+'<em id="lnote"></em>'}
-function setLights(k,note){const ls=$('lights').querySelectorAll('i');ls.forEach((e,i)=>e.classList.toggle('on',i===k));const n=$('lnote');if(n)n.textContent=note}
-let shownTick=null;
+function buildLights(){let h='';for(let k=0;k<S.bar;k++)h+='<i class="'+(k===0?'d':'')+'"></i>';$('lights').innerHTML=h+'<em id="lnote"></em>'}
+function setLights(b,note){const ls=$('lights').querySelectorAll('i');ls.forEach((e,i)=>e.classList.toggle('on',i===b));const n=$('lnote');if(n)n.textContent=note}
 function frame(){
-  if(running&&ac){const now=ac.currentTime;let cur=null;while(flashes.length&&flashes[0].t<=now)cur=flashes.shift();
-    if(cur&&cur!==shownTick){shownTick=cur;if(cur.tpb!==S.bar*S.sub)buildLights();setLights(cur.k,cur.counting?'Count-in':cur.muted?'Silent bar':'')}}
+  if(running&&ac){const now=ac.currentTime;let c=null;while(flashes.length&&flashes[0].t<=now)c=flashes.shift();
+    if(c&&c.k%c.sub===0){if($('lights').querySelectorAll('i').length!==S.bar)buildLights();setLights(c.k/c.sub,c.counting?'Count-in':c.muted?'Silent bar':'')}
+    if(c&&c.plan!==curShown){curShown=c.plan;showStatus(c.plan);if(runMode!=='free'){$('bpm').value=c.bpm;renderResults()}}}
   const db=v=>Math.max(0,Math.min(1,(20*Math.log10(v+1e-9)+60)/60));
   $('lvl').style.width=(db(level)*100)+'%';$('thr').style.left='calc('+(db(thFromSens(S.sens))*100)+'% - 1px)';
   $('padDot').classList.toggle('hit',performance.now()-hitFlash<120);
   level*=.9;requestAnimationFrame(frame);
 }
 
+/* ---------- calibration ---------- */
+async function calibrate(kind){
+  try{await ensureAudio()}catch(e){audioErr(e);return}
+  if(running)stop();
+  const n=kind==='loop'?10:20,iv=kind==='loop'?0.7:60/S.bpm,t0=ac.currentTime+0.5,clicks=[];
+  sendDet(kind==='loop'?60:S.bpm,1);
+  for(let i=0;i<n;i++){const t=t0+i*iv;clicks.push(t);play(kind==='loop'?bufs.cal:(i%4===0?bufs.acc:bufs.beat),t,kind==='loop'?1:S.vol)}
+  calib={hits:[]};mode=kind;
+  msg(kind==='loop'?'Listening for 10 clicks. Keep the speaker on the mic…':'Count-in 4, then play 16 quarter notes on the click…');
+  setTimeout(()=>{
+    const used=new Set(),d=[];
+    for(const h of calib.hits){let c=-1;
+      if(kind==='loop'){for(let i=0;i<n;i++)if(clicks[i]<=h&&h-clicks[i]<0.5)c=i}
+      else{let bd=1e9;for(let i=4;i<n;i++){const x=Math.abs(h-clicks[i]);if(x<bd&&x<iv/2){bd=x;c=i}}}
+      if(c>=0&&!used.has(c)){used.add(c);d.push(h-clicks[c])}}
+    calib=null;mode='play';sendDet();
+    const need=kind==='loop'?6:8;
+    if(d.length<need){msg('Only caught '+d.length+' clicks, so nothing changed. '+(kind==='loop'?'Raise sensitivity or press the speaker closer to the mic.':'Raise sensitivity and play a little louder.'),true);return}
+    d.sort((a,b)=>a-b);const med=d[d.length>>1]*1000;
+    S.lat=Math.round(med);$('lat').value=S.lat;save();
+    msg('Latency set to '+S.lat+' ms from '+d.length+' '+(kind==='loop'?'clicks':'strokes')+'.');
+  },(0.5+n*iv+0.6)*1000);
+}
+function msg(t,err){const m=$('msg');m.textContent=t;m.classList.toggle('err',!!err)}
+
 /* ---------- controls ---------- */
-function seg(id,vals,key,label){const el=$(id);el.innerHTML=vals.map(v=>'<button data-v="'+v+'" aria-pressed="'+(S[key]===v)+'">'+(label?label(v):v)+'</button>').join('');
-  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=Number(b.dataset.v);save();el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));buildLights();sendDet()}}
-seg('barSeg',[2,3,4,5,6,7],'bar');
-seg('subSeg',[1,2,3,4],'sub',v=>['Quarters','8ths','Triplets','16ths'][v-1]);
-const setBpm=v=>{S.bpm=Math.max(30,Math.min(300,Math.round(v)||S.bpm));$('bpm').value=S.bpm;save();sendDet();render()};
+function seg(id,vals,key,label,after){const el=$(id);el.innerHTML=vals.map(v=>'<button data-v="'+v+'" aria-pressed="'+(S[key]===v)+'">'+(label?label(v):v)+'</button>').join('');
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=Number(b.dataset.v);save();el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(after)after()}}
+const drawSegs=()=>{seg('barSeg',[2,3,4,5,6,7],'bar',null,buildLights);seg('subSeg',SUBS,'sub',v=>Cap(SUBN[v]),()=>{renderExercise();sendDet()})};
+function renderTabs(){$('tabs').innerHTML=Object.keys(EX).map(m=>'<button role="tab" data-m="'+m+'" aria-selected="'+(S.mode===m)+'">'+EX[m].name+'</button>').join('')}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b||running)return;S.mode=b.dataset.m;save();renderTabs();renderExercise();showStatus(null);renderResults()};
+function renderExercise(){
+  const ex=EX[S.mode];$('exName').textContent=ex.name;$('exDesc').textContent=ex.desc;
+  $('ff').innerHTML=ex.fields.map(f=>'<label>'+f.label+(f.type==='num'?'<input type="number" id="f_'+f.k+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" inputmode="numeric" value="'+S[f.k]+'">'
+    :'<select id="f_'+f.k+'">'+f.opts.map(o=>'<option value="'+o[0]+'"'+(String(S[f.k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>')+'</label>').join('');
+  $('stick').textContent=STICK[S.stick]||'';
+  const c=CLEAN[S.clean];$('rule').textContent=S.mode==='free'?'':'A block counts as clean when you hit '+Math.round(c.n*100)+'% of the notes, your average is within \u00b1'+c.a+' ms and your spread is under '+c.s+' ms.';
+}
+$('ff').onchange=e=>{const el=e.target,kk=el.id.slice(2),f=EX[S.mode].fields.find(x=>x.k===kk);if(!f)return;
+  if(f.type==='num'){const v=Math.max(f.min,Math.min(f.max,Math.round(+el.value)||S[kk]));S[kk]=v;el.value=v}
+  else S[kk]=typeof f.opts[0][0]==='number'?Number(el.value):el.value;
+  save();if(kk==='bpm')$('bpm').value=S.bpm;if(kk==='sub')drawSegs();if(kk==='clean')renderExercise();$('stick').textContent=STICK[S.stick]||''};
+const setBpm=v=>{S.bpm=Math.max(30,Math.min(300,Math.round(v)||S.bpm));$('bpm').value=S.bpm;const f=$('f_bpm');if(f)f.value=S.bpm;save();if(!running)sendDet();render()};
 $('bpm').value=S.bpm;$('bpm').onchange=e=>setBpm(+e.target.value);
 $('minus').onclick=()=>setBpm(S.bpm-1);$('plus').onclick=()=>setBpm(S.bpm+1);
 $('tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);if(taps.length>=3){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}};
-for(const k of['subClick','accent','countIn']){$(k).checked=S[k];$(k).onchange=e=>{S[k]=e.target.checked;save()}}
+for(const kk of['subClick','accent','countIn']){$(kk).checked=S[kk];$(kk).onchange=e=>{S[kk]=e.target.checked;save()}}
 $('gap').value=S.gap;$('gap').onchange=e=>{S.gap=e.target.value;save()};
 $('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;save()};
 $('sens').value=S.sens;$('sens').oninput=e=>{S.sens=+e.target.value;save();sendDet()};
 $('lat').value=S.lat==null?'':S.lat;$('lat').placeholder='auto';$('lat').onchange=e=>{const v=e.target.value;S.lat=v===''?null:Math.round(+v);save()};
 $('go').onclick=()=>running?stop():start();
 $('calLoop').onclick=()=>calibrate('loop');$('calTap').onclick=()=>calibrate('tap');
-$('reset').onclick=()=>{hits=[];example=false;render()};
-$('copy').onclick=async()=>{const s=stats();const t='Pad Coach: '+S.bpm+' BPM, '+['quarters','8ths','triplets','16ths'][S.sub-1]+', '+hits.length+' strokes. Average '+sgn(s.mean)+' ms, spread ±'+Math.round(s.sd)+' ms, '+Math.round(s.inb*100)+'% within ±10 ms'+(s.tempo?', playing ≈'+s.tempo.toFixed(1)+' BPM':'')+'.';
+$('reset').onclick=()=>{if(running)return;hits=[];blk={};example=false;$('res').hidden=true;render()};
+$('clearLog').onclick=()=>{S.log=[];S.pb={};save();renderLog();renderPB()};
+$('copy').onclick=async()=>{const s=stats(),r=results();let t='Pad Coach: '+hits.length+' strokes, average '+sgn(s.mean)+' ms, spread ±'+Math.round(s.sd)+' ms, '+Math.round(s.inb*100)+'% within ±10 ms.';
+  if(r.rows.length&&runMode!=='free')t+='\n'+EX[runMode].name+': '+r.rows.filter(x=>x.clean).length+' of '+r.rows.length+' blocks clean'+(Object.keys(r.best).length?'; best clean '+Object.keys(r.best).map(k=>r.best[k]+' BPM '+SUBN[k]).join(', '):'')+'.';
   try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy failed'}setTimeout(()=>$('copy').textContent='Copy summary',1500)};
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();running?stop():start()}});
-new ResizeObserver(()=>{drawLane();drawTl()}).observe(document.body);
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();running?stop():start()}});
+const ro=new ResizeObserver(()=>{drawLane();drawTl()});ro.observe(document.body);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
-/* example session: drags early on, settles, then rushes a little in the silent bars */
+/* example session: 16ths, drags early on, settles, then rushes a little in the silent bars */
 let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
-for(let i=0;i<64;i++){const base=i<16?14-i*.6:i<40?1:-(i-40)*.5;hits.push({t:i*.667,off:base+(rnd()-.5)*14,muted:i>=48&&i%8>=4})}
-buildLights();render();requestAnimationFrame(frame);
+for(let i=0;i<64;i++){const base=i<16?14-i*.6:i<40?1:-(i-40)*.5;hits.push({t:i*.167,off:base+(rnd()-.5)*14,muted:i>=48&&i%8>=4,bpm:90,sub:4})}
+drawSegs();renderTabs();renderExercise();renderPB();renderLog();buildLights();showStatus(null);render();requestAnimationFrame(frame);
 }
 </script>
 </body>
