@@ -94,6 +94,7 @@ input[type=range]{width:100%;accent-color:var(--wood);height:44px}
 .lat input{width:6em;text-align:right}
 .msg{font-size:15px;color:var(--mute);min-height:1.5em}
 .msg.err{color:var(--red)}
+.bad{color:var(--red);font-weight:600}
 ol{margin:0;padding-left:1.3em;color:var(--mute);font-size:15px}
 ol li{margin:3px 0}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px 18px;margin:6px 0 14px}
@@ -136,7 +137,7 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
 </div></header>
 
 <section class="band stage"><div class="wrap">
-  <div class="exline"><b id="exNow">Free play</b><span id="exStep"></span><div class="prog"><i id="prog"></i></div><span id="exLast"></span></div>
+  <div class="exline"><b id="exNow">Free play</b><span id="exStep"></span><div class="prog"><i id="prog"></i></div><span id="exLast"></span><span id="micWarn" class="bad"></span></div>
   <div class="row1">
     <div class="verdict" id="verdict">Locked in<small id="vsub">Example session. Press Start or Space to play.</small></div>
     <div class="side"><div class="stick" id="stick"></div><div class="lights" id="lights"></div></div>
@@ -169,6 +170,7 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
   <div class="panel">
     <h2>Microphone</h2>
     <div class="f"><span>Input level</span><div style="display:flex;gap:10px;align-items:center"><div class="meter" style="flex:1"><b id="lvl"></b><i id="thr"></i></div><div class="pad" id="padDot" title="Lights on each detected stroke"></div></div></div>
+    <div class="f"><span>Status</span><span id="micStat">Not started yet</span></div>
     <div class="f"><label for="sens">Sensitivity</label><input type="range" id="sens" min="0" max="1" step="0.01"></div>
     <div class="f"><span>Latency fix</span><div class="lat"><input id="lat" type="number" step="1" aria-label="Latency compensation in ms"><span class="sub">ms</span></div></div>
     <div class="f"><span>Calibrate</span><div class="seg"><button id="calLoop">Loopback</button><button id="calTap">Tap along</button></div></div>
@@ -278,19 +280,38 @@ function sendDet(bpm,sub){if(node)node.port.postMessage({th:thFromSens(S.sens),r
 async function ensureAudio(){
   if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
     bufs={acc:blip(1600,.06,1),beat:blip(1000,.06,.75),sub:blip(720,.04,.4),cal:blip(0,.03,1,true),end:blip(2000,.25,.8)}}
-  if(ac.state==='suspended')await ac.resume();
+  if(ac.state!=='running')await ac.resume();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomic');
   if(!node){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomic');
-    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     try{await ac.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(WORKLET))}
     catch(e){await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:'text/javascript'})))}
     node=new AudioWorkletNode(ac,'onset',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
-    ac.createMediaStreamSource(stream).connect(node);
     const mute=ac.createGain();mute.gain.value=0;node.connect(mute).connect(ac.destination);
     node.port.onmessage=onMsg;sendDet();
-  }
+    await connectMic();
+  }else if(!micLive())await connectMic();
   if(S.lat==null){S.lat=Math.round(((ac.baseLatency||0)+(ac.outputLatency||0))*1000+12);$('lat').value=S.lat;save()}
 }
+/* the phone can cut the mic off (app switch, lock, call, headphones plugged in): notice it and reconnect */
+let stream=null,src=null,lastSound=0,lastFix=0,fixing=false;
+const micTrack=()=>stream&&stream.getAudioTracks()[0];
+const micLive=()=>{const t=micTrack();return !!t&&t.readyState==='live'&&!t.muted};
+const MICTXT={off:'Not started yet',live:'Listening',lost:'Cut off by the phone, reconnecting\u2026',silent:'No sound coming in, reconnecting\u2026',fail:'Couldn\u2019t reconnect. Press Stop, then Start.'};
+function setMic(st){$('micStat').textContent=MICTXT[st];$('micStat').className=st==='live'?'':'bad';$('micWarn').textContent=st==='live'||st==='off'?'':'Mic: '+MICTXT[st]}
+async function connectMic(){
+  if(src){try{src.disconnect()}catch(e){}src=null}
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const t=micTrack();t.onended=()=>fixMic('lost');t.onmute=()=>fixMic('lost');t.onunmute=()=>setMic('live');
+  src=ac.createMediaStreamSource(stream);src.connect(node);lastSound=performance.now();setMic('live');
+}
+async function fixMic(why){
+  if(!node||fixing)return;setMic(why);if(!running)return;
+  fixing=true;lastFix=performance.now();
+  try{if(ac.state!=='running')await ac.resume();await connectMic()}catch(e){setMic('fail')}
+  fixing=false;
+}
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{if(running)setTimeout(()=>fixMic('lost'),500)});
 function audioErr(e){const w=$('warn');w.style.display='block';
   w.textContent=e&&e.name==='NotAllowedError'?'Microphone access was refused. Allow the microphone for this page in your browser, then press Start again.'
    :'The microphone is not available here. Open this page in Chrome, Edge, Firefox or Safari and allow the microphone.'}
@@ -298,7 +319,7 @@ async function wake(on){
   try{if(on&&!lock&&'wakeLock' in navigator){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}
     else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch(e){lock=null}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wake(true);if(ac&&ac.state!=='running')ac.resume()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wake(true);if(ac&&ac.state!=='running')ac.resume();if(!micLive())fixMic('lost')}});
 
 /* ---------- scheduler: one plan per bar ---------- */
 const gapMuted=n=>{if(S.gap==='0'||n<0)return false;const [a,b]=S.gap.split('-').map(Number);return n%(a+b)>=a};
@@ -346,7 +367,7 @@ function lockControls(on){const ex=on&&runMode!=='free';for(const id of['bpm','m
   document.querySelectorAll('#tabs button,#ff input,#ff select').forEach(e=>e.disabled=on)}
 
 /* ---------- detection ---------- */
-function onMsg(e){const m=e.data;if(m.lvl!=null){level=m.lvl;return}if(m.onset!=null)onHit(m.onset)}
+function onMsg(e){const m=e.data;if(m.lvl!=null){level=m.lvl;if(m.lvl>1e-6)lastSound=performance.now();return}if(m.onset!=null)onHit(m.onset)}
 function onHit(t){
   hitFlash=performance.now();
   if(calib){calib.hits.push(t);return}
@@ -496,6 +517,8 @@ function frame(){
   const db=v=>Math.max(0,Math.min(1,(20*Math.log10(v+1e-9)+60)/60));
   $('lvl').style.width=(db(level)*100)+'%';$('thr').style.left='calc('+(db(thFromSens(S.sens))*100)+'% - 1px)';
   $('padDot').classList.toggle('hit',performance.now()-hitFlash<120);
+  const now=performance.now();
+  if(running&&node&&!fixing&&now-lastSound>3000&&now-lastFix>8000)fixMic('silent');
   level*=.9;requestAnimationFrame(frame);
 }
 
