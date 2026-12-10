@@ -149,7 +149,7 @@ ol li{margin:3px 0}
     <div><div class="num" id="sTempo">–</div><span>tempo you're playing</span></div>
   </div>
   <div class="fig tl"><canvas id="tl"></canvas></div>
-  <p class="note" id="tlNote">Every stroke, early below the line, late above. Hollow dots were played in silent bars. The dark line is your running average.</p>
+  <p class="note" id="tlNote">Every stroke, early below the line, late above. Hollow dots were played in silent bars. The maple line is your running average.</p>
 </div></section>
 
 <span id="probe" hidden></span>
@@ -309,7 +309,7 @@ const dotCol=(o,C)=>Math.abs(o)<=10?C.ok:o<0?C.early:C.late;
 function drawLane(){
   const c=$('lane'),stage=c.closest('.stage'),[x,W,H]=fit(c);if(!W)return;
   const C={ink:col('--ink',stage),mute:col('--mute',stage),line:col('--line',stage),ok:col('--ok',stage),early:col('--early',stage),late:col('--late',stage),wood:col('--wood',stage)};
-  const pad=22,X=ms=>W/2+Math.max(-R,Math.min(R,ms))/R*(W/2-pad),top=40,bot=H-30;
+  const pad=22,X=ms=>W/2+Math.max(-R,Math.min(R,ms))/R*(W/2-pad),top=58,bot=H-30;
   x.fillStyle=C.ok;x.globalAlpha=.13;x.fillRect(X(-10),top-14,X(10)-X(-10),bot-top+14);x.globalAlpha=1;
   x.font='14px Barlow, sans-serif';x.textAlign='center';x.textBaseline='top';
   const step=W<520?30:10;
@@ -317,19 +317,24 @@ function drawLane(){
     if(m%(W<520?30:20)===0){x.fillStyle=C.mute;x.fillText(m===0?'click':sgn(m),X(m),bot+8)}}
   x.strokeStyle=C.ink;x.lineWidth=3;x.beginPath();x.moveTo(X(0),top-14);x.lineTo(X(0),bot);x.stroke();
   const last=hits.slice(-16),n=last.length;
-  if(n){const s=stats();x.fillStyle=C.wood;const ax=X(s.mean);x.beginPath();x.moveTo(ax-9,6);x.lineTo(ax+9,6);x.lineTo(ax,20);x.fill();
-    x.textBaseline='middle';x.textAlign=ax>W-70?'right':'left';x.fillText('average',ax+(ax>W-70?-14:14),12)}
   const rowH=(bot-top)/16;
   for(let i=0;i<n;i++){const h=last[i],age=n-1-i,y=top+age*rowH+rowH/2,r=age?6:12;
-    x.globalAlpha=age?Math.max(.18,1-age/16):1;x.fillStyle=dotCol(h.off,C);x.strokeStyle=x.fillStyle;x.lineWidth=2.5;
+    x.globalAlpha=age?Math.max(.12,.7-age/20):1;x.fillStyle=dotCol(h.off,C);x.strokeStyle=x.fillStyle;x.lineWidth=2.5;
     x.beginPath();x.arc(X(h.off),y,r,0,7);h.muted?x.stroke():x.fill();
-    if(!age){x.globalAlpha=1;x.fillStyle=C.ink;x.font='600 16px Barlow, sans-serif';x.textBaseline='middle';const lx=X(h.off),right=lx<W-90;
+    if(!age){x.globalAlpha=1;x.fillStyle=C.mute;x.font='14px Barlow, sans-serif';x.textBaseline='middle';const lx=X(h.off),right=lx<W-90;
       x.textAlign=right?'left':'right';x.fillText(sgn(h.off)+' ms',lx+(right?20:-20),y)}}
   x.globalAlpha=1;
+  if(n){const s=stats(),ax=X(s.mean),out=Math.abs(s.mean)>R;
+    x.fillStyle=C.wood;x.globalAlpha=.22;x.fillRect(ax-9,top-14,18,bot-top+14);x.globalAlpha=1;
+    x.fillRect(ax-2.5,top-14,5,bot-top+14);
+    const t='avg '+sgn(s.mean)+' ms'+(out?(s.mean<0?' ◀':' ▶'):'');x.font='700 24px "Barlow Condensed", sans-serif';
+    const tw=x.measureText(t).width+22,bx=Math.max(4,Math.min(W-tw-4,ax-tw/2));
+    x.beginPath();x.roundRect?x.roundRect(bx,6,tw,34,8):x.rect(bx,6,tw,34);x.fill();
+    x.fillStyle='#161817';x.textAlign='center';x.textBaseline='middle';x.fillText(t,bx+tw/2,24)}
 }
 function drawTl(){
   const c=$('tl'),[x,W,H]=fit(c);if(!W)return;
-  const C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),ok:col('--ok'),early:col('--early'),late:col('--late')};
+  const C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),ok:col('--ok'),early:col('--early'),late:col('--late'),wood:col('--wood')};
   const L=52,top=10,bot=H-10,mid=(top+bot)/2,Y=o=>mid-Math.max(-R,Math.min(R,o))/R*(mid-top-6);
   x.fillStyle=C.ok;x.globalAlpha=.12;x.fillRect(L,Y(10),W-L,Y(-10)-Y(10));x.globalAlpha=1;
   x.font='14px Barlow, sans-serif';x.textAlign='right';x.textBaseline='middle';
@@ -337,7 +342,7 @@ function drawTl(){
   const pts=hits.slice(-300),n=pts.length;if(!n)return;
   const X=i=>L+10+(n===1?0:i/(n-1))*(W-L-20),r=n>120?3:4.5;
   for(let i=0;i<n;i++){const h=pts[i];x.fillStyle=x.strokeStyle=dotCol(h.off,C);x.lineWidth=1.5;x.beginPath();x.arc(X(i),Y(h.off),r,0,7);h.muted?x.stroke():x.fill()}
-  x.strokeStyle=C.ink;x.lineWidth=2;x.beginPath();
+  x.strokeStyle=C.wood;x.lineWidth=3.5;x.beginPath();
   for(let i=0;i<n;i++){const w=pts.slice(Math.max(0,i-7),i+1),m=w.reduce((a,h)=>a+h.off,0)/w.length;i?x.lineTo(X(i),Y(m)):x.moveTo(X(i),Y(m))}
   x.stroke();
 }
