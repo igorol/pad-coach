@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pad Coach</title>
-<meta name="claude:search" content="A drum practice metronome that listens to a practice pad through the microphone and shows whether each stroke lands early or late against the click. Timing lane like a tuner needle, live rushing or dragging verdict, the tempo you are actually playing, silent-bar gap practice, latency calibration and a session timeline.">
+<meta name="claude:search" content="A drum practice metronome that listens to a practice pad through the microphone and shows whether each stroke lands early or late against the click. Timing lane like a tuner needle, live rushing or dragging verdict, the tempo you are actually playing, silent-bar gap practice, latency calibration and a session timeline. Keeps the screen awake while the metronome runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -221,11 +221,17 @@ async function start(){
   $('warn').style.display='none';
   if(mode!=='play')return;
   if(example){hits=[];example=false}
-  ticks=[];flashes=[];tick=0;next=ac.currentTime+0.15;running=true;
+  ticks=[];flashes=[];tick=0;next=ac.currentTime+0.15;running=true;wake(true);
   sched();timer=setInterval(sched,25);
   $('go').textContent='Stop';$('go').classList.add('on');buildLights();render();
 }
-function stop(){running=false;clearInterval(timer);$('go').textContent='Start';$('go').classList.remove('on');setLights(-1,'')}
+let lock=null;
+async function wake(on){
+  try{if(on&&!lock&&'wakeLock' in navigator){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}
+    else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch(e){lock=null}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&running){wake(true);if(ac&&ac.state!=='running')ac.resume()}});
+function stop(){running=false;wake(false);clearInterval(timer);$('go').textContent='Start';$('go').classList.remove('on');setLights(-1,'')}
 
 /* ---------- detection ---------- */
 function onMsg(e){const m=e.data;if(m.lvl!=null){level=m.lvl;return}if(m.onset!=null)onHit(m.onset)}
