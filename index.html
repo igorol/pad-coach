@@ -160,6 +160,8 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
     <h2>Metronome</h2>
     <div class="f"><span>Beats per bar</span><div class="seg" id="barSeg"></div></div>
     <div class="f"><span>Notes</span><div class="seg" id="subSeg"></div></div>
+    <div class="f"><span>Show timing in</span><div class="seg" id="unitSeg"><button data-u="ms">Milliseconds</button><button data-u="pct">% of note gap</button></div></div>
+    <p class="note" id="unitNote"></p>
     <label class="chk"><input type="checkbox" id="subClick"> Click the subdivisions too</label>
     <label class="chk"><input type="checkbox" id="accent"> Accent beat one</label>
     <label class="chk"><input type="checkbox" id="countIn"> One bar count-in</label>
@@ -189,7 +191,7 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
     <div><div class="num" id="sHits">0</div><span>strokes</span></div>
     <div><div class="num" id="sMean">0 ms</div><span id="sMeanL">average, last bar</span></div>
     <div><div class="num" id="sSd">±0 ms</div><span>spread, last bar</span></div>
-    <div><div class="num" id="sIn">0%</div><span>within ±10 ms, session</span></div>
+    <div><div class="num" id="sIn">0%</div><span id="sInL">within ±10 ms, session</span></div>
     <div><div class="num" id="sTempo">–</div><span>tempo you're playing</span></div>
   </div>
   <div class="res" id="res" hidden><h3 id="resTitle"></h3><p id="resLine"></p>
@@ -207,16 +209,19 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
 {
 const $=id=>document.getElementById(id);
 const KEY='padcoach.v1';
-const DEF={bpm:90,bar:4,sub:4,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null,mode:'earn',clean:'normal',stick:'RL',
+const DEF={bpm:90,unit:'ms',bar:4,sub:4,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null,mode:'earn',clean:'normal',stick:'RL',
   lFrom:80,lTo:120,lStep:4,lBars:4,eFrom:90,eStep:3,eBars:4,eMin:5,pBars:2,pTop:8,bPat:'4-8',bBars:2,bCyc:8,dMin:3,pb:{},log:[]};
 let S=DEF;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const R=60; // ms shown either side of the click
 const SUBS=[1,2,3,4,6,8];
 const SUBN={1:'quarters',2:'8ths',3:'triplets',4:'16ths',6:'sextuplets',8:'32nds'};
 const Cap=s=>s[0].toUpperCase()+s.slice(1);
 const CLEAN={strict:{a:5,s:8,n:.95},normal:{a:10,s:12,n:.9},loose:{a:15,s:18,n:.85}};
+const UNITS={ms:{R:60,band:10,lock:5,suf:' ms',grid:10,lab:20,narrow:30,tl:[-50,-25,0,25,50],clean:CLEAN},
+  pct:{R:50,band:6,lock:3,suf:'%',grid:10,lab:10,narrow:25,tl:[-40,-20,0,20,40],clean:{strict:{a:3,s:5,n:.95},normal:{a:6,s:8,n:.9},loose:{a:10,s:12,n:.85}}}};
+const U=()=>UNITS[S.unit]||UNITS.ms;
+const val=h=>S.unit==='pct'?h.off/(h.iv||1)*100:h.off; // offset in the chosen unit: ms, or % of the gap between notes
 const STICK={none:'',RL:'R L R L',RRLL:'R R L L',PD:'R L R R  L R L L',PDD:'R L R R L L'};
 
 /* ---------- exercises ---------- */
@@ -375,7 +380,7 @@ function onHit(t){
   const h=t-S.lat/1000;let best=null;
   for(const x of ticks)if(!best||Math.abs(x.t-h)<Math.abs(best.t-h))best=x;
   if(!best||best.counting||Math.abs(h-best.t)>best.iv/2)return;
-  hits.push({t:h,off:(h-best.t)*1000,muted:best.muted,id:best.id,block:best.block,bpm:best.bpm,sub:best.sub});
+  hits.push({t:h,off:(h-best.t)*1000,iv:best.iv*1000,muted:best.muted,id:best.id,block:best.block,bpm:best.bpm,sub:best.sub});
   if(hits.length>60000)hits.shift();
   render();
 }
@@ -384,9 +389,9 @@ function onHit(t){
 function evalBlock(b,cutoff){
   const B=blk[b];if(!B)return{exp:0,got:0,mean:0,sd:0,clean:false};
   const exp=B.t.filter(t=>t<=cutoff).length,seen=new Set(),hs=[];
-  for(const h of hits)if(h.block===b&&!seen.has(h.id)){seen.add(h.id);hs.push(h.off)}
+  for(const h of hits)if(h.block===b&&!seen.has(h.id)){seen.add(h.id);hs.push(val(h))}
   const n=hs.length,mean=n?hs.reduce((a,v)=>a+v,0)/n:0,sd=n>1?Math.sqrt(hs.reduce((a,v)=>a+(v-mean)**2,0)/(n-1)):0;
-  const got=exp?Math.min(1,n/exp):0,c=CLEAN[S.clean];
+  const got=exp?Math.min(1,n/exp):0,c=U().clean[S.clean];
   const why=got<c.n?'missed notes':Math.abs(mean)>c.a?(mean<0?'rushing':'dragging'):sd>c.s?'uneven':'';
   return{exp,got,mean,sd,clean:exp>0&&!why,why}
 }
@@ -397,36 +402,38 @@ function results(){
 }
 function logRun(r,done){
   const fresh=[];for(const s in r.best){if(!S.pb[s]||r.best[s]>S.pb[s]){S.pb[s]=r.best[s];fresh.push(s)}}
-  const all=hits.filter(h=>h.block!=null),m=all.length?all.reduce((a,h)=>a+h.off,0)/all.length:0,sd=all.length>1?Math.sqrt(all.reduce((a,h)=>a+(h.off-m)**2,0)/(all.length-1)):0;
+  const all=hits.filter(h=>h.block!=null),m=all.length?all.reduce((a,h)=>a+val(h),0)/all.length:0,sd=all.length>1?Math.sqrt(all.reduce((a,h)=>a+(val(h)-m)**2,0)/(all.length-1)):0;
   const d=new Date(),ds=d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
-  S.log.unshift({d:ds,ex:EX[runMode].name+(done?'':' (stopped)'),best:Object.keys(r.best).map(s=>r.best[s]+' '+SUBN[s]).join(', ')||'none',clean:r.rows.filter(x=>x.clean).length+' of '+r.rows.length,m:Math.round(m),sd:Math.round(sd)});
+  S.log.unshift({d:ds,ex:EX[runMode].name+(done?'':' (stopped)'),best:Object.keys(r.best).map(s=>r.best[s]+' '+SUBN[s]).join(', ')||'none',clean:r.rows.filter(x=>x.clean).length+' of '+r.rows.length,m:fmt(m),sd:fmtSd(sd)});
   S.log=S.log.slice(0,100);save();renderLog();renderPB(fresh);
 }
 
 /* ---------- stats & render ---------- */
 function stats(){
   const lh=hits[hits.length-1],win=Math.max(16,S.bar*((lh&&lh.sub)||S.sub));
-  const last=hits.slice(-win),n=last.length,mean=n?last.reduce((a,h)=>a+h.off,0)/n:0;
-  const sd=n>1?Math.sqrt(last.reduce((a,h)=>a+(h.off-mean)**2,0)/(n-1)):0;
-  const inb=hits.length?hits.filter(h=>Math.abs(h.off)<=10).length/hits.length:0;
+  const last=hits.slice(-win),n=last.length,mean=n?last.reduce((a,h)=>a+val(h),0)/n:0;
+  const sd=n>1?Math.sqrt(last.reduce((a,h)=>a+(val(h)-mean)**2,0)/(n-1)):0;
+  const inb=hits.length?hits.filter(h=>Math.abs(val(h))<=U().band).length/hits.length:0;
+  const msMean=n?last.reduce((a,h)=>a+h.off,0)/n:0;
   let tempo=null;const bpm=n?last[n-1].bpm||S.bpm:S.bpm;
   if(n>=8&&last[n-1].t-last[0].t>2.5&&last.every(h=>(h.bpm||S.bpm)===bpm)){const mt=last.reduce((a,h)=>a+h.t,0)/n;let nu=0,de=0;
-    for(const h of last){nu+=(h.t-mt)*(h.off-mean);de+=(h.t-mt)**2}tempo=bpm/(1+nu/de/1000)}
+    for(const h of last){nu+=(h.t-mt)*(h.off-msMean);de+=(h.t-mt)**2}tempo=bpm/(1+nu/de/1000)}
   return{n,mean,sd,inb,tempo,bpm}
 }
 const sgn=v=>{v=Math.round(v);return(v>0?'+':v<0?'−':'')+Math.abs(v)};
+const fmt=v=>sgn(v)+U().suf,fmtSd=v=>'±'+Math.round(v)+U().suf;
 function render(){
   const s=stats();
   $('sHits').textContent=hits.length;
-  $('sMean').textContent=sgn(s.mean)+' ms';
-  $('sSd').textContent='±'+Math.round(s.sd)+' ms';
+  $('sMean').textContent=fmt(s.mean);
+  $('sSd').textContent=fmtSd(s.sd);$('sInL').textContent='within ±'+U().band+U().suf+', session';unitNote();
   $('sIn').textContent=Math.round(s.inb*100)+'%';
   $('sTempo').textContent=s.tempo?s.tempo.toFixed(1):'–';
   const v=$('verdict');let head,col,sub;
   if(!s.n){head='Waiting for strokes';col='var(--ink)';sub='Play along with the click.'}
-  else if(Math.abs(s.mean)<5){head='Locked in';col='var(--ok)';sub='Average '+sgn(s.mean)+' ms over the last '+s.n+' strokes, spread ±'+Math.round(s.sd)+' ms.'}
-  else if(s.mean<0){head='Rushing, '+Math.round(-s.mean)+' ms ahead';col='var(--early)';sub='You’re landing before the click. Relax into the beat.'}
-  else{head='Dragging, '+Math.round(s.mean)+' ms behind';col='var(--late)';sub='You’re landing after the click. Anticipate a touch.'}
+  else if(Math.abs(s.mean)<U().lock){head='Locked in';col='var(--ok)';sub='Average '+fmt(s.mean)+' over the last '+s.n+' strokes, spread '+fmtSd(s.sd)+'.'}
+  else if(s.mean<0){head='Rushing, '+Math.round(-s.mean)+U().suf+' ahead';col='var(--early)';sub='You’re landing before the click. Relax into the beat.'}
+  else{head='Dragging, '+Math.round(s.mean)+U().suf+' behind';col='var(--late)';sub='You’re landing after the click. Anticipate a touch.'}
   if(s.tempo){const d=s.tempo-s.bpm;if(Math.abs(d)>=0.6)sub+=' You’re '+(d>0?'speeding up':'slowing down')+': playing about '+s.tempo.toFixed(1)+' BPM.'}
   if(example)sub='Example session. Pick an exercise below, then press Start or Space.';
   v.firstChild.nodeValue=head;v.style.color=col;$('vsub').textContent=sub;
@@ -445,42 +452,42 @@ function renderResults(){
   const top={};for(const s in r.best)top[s]=r.best[s];
   $('resTitle').textContent=EX[runMode].name+': '+r.rows.filter(x=>x.clean).length+' of '+r.rows.length+' blocks clean';
   $('resLine').textContent=Object.keys(r.best).length?'Best clean tempo: '+Object.keys(r.best).map(s=>r.best[s]+' BPM '+SUBN[s]).join(', ')+'.':'No clean block yet. Drop the start tempo, or loosen what counts as clean.';
-  $('resBody').innerHTML=r.rows.map(x=>'<tr class="'+(x.clean&&top[x.sub]===x.bpm?'best':'')+'"><td>'+(x.name||'Block '+(x.b+1))+'</td><td>'+x.bpm+'</td><td>'+SUBN[x.sub]+'</td><td>'+Math.round(x.got*100)+'%</td><td>'+sgn(x.mean)+' ms</td><td>±'+Math.round(x.sd)+' ms</td><td class="'+(x.clean?'y':'n')+'">'+(x.clean?'Yes':x.why)+'</td></tr>').join('');
+  $('resBody').innerHTML=r.rows.map(x=>'<tr class="'+(x.clean&&top[x.sub]===x.bpm?'best':'')+'"><td>'+(x.name||'Block '+(x.b+1))+'</td><td>'+x.bpm+'</td><td>'+SUBN[x.sub]+'</td><td>'+Math.round(x.got*100)+'%</td><td>'+fmt(x.mean)+'</td><td>'+fmtSd(x.sd)+'</td><td class="'+(x.clean?'y':'n')+'">'+(x.clean?'Yes':x.why)+'</td></tr>').join('');
 }
 function renderPB(fresh){
   const ks=Object.keys(S.pb).map(Number).sort((a,b)=>a-b);
   $('pb').innerHTML=ks.length?'Your best clean tempo: '+ks.map(s=>'<b>'+Number(S.pb[s])+'</b> '+SUBN[s]+((fresh||[]).includes(String(s))?' (new best)':'')).join(' · '):'Your best clean tempos will show here after your first exercise.';
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-function renderLog(){$('logBody').innerHTML=S.log.length?S.log.map(l=>'<tr><td>'+esc(l.d)+'</td><td>'+esc(l.ex)+'</td><td>'+esc(l.best)+'</td><td>'+esc(l.clean)+'</td><td>'+sgn(+l.m||0)+' ms</td><td>±'+esc(l.sd)+' ms</td></tr>').join(''):'<tr><td colspan="6">No exercises yet.</td></tr>'}
+function renderLog(){$('logBody').innerHTML=S.log.length?S.log.map(l=>'<tr><td>'+esc(l.d)+'</td><td>'+esc(l.ex)+'</td><td>'+esc(l.best)+'</td><td>'+esc(l.clean)+'</td><td>'+(typeof l.m==='number'?sgn(l.m)+' ms':esc(l.m))+'</td><td>'+(typeof l.sd==='number'?'±'+l.sd+' ms':esc(l.sd))+'</td></tr>').join(''):'<tr><td colspan="6">No exercises yet.</td></tr>'}
 
 /* ---------- drawing ---------- */
 const probe=$('probe');
 const col=(v,el)=>{(el||document.body).appendChild(probe);probe.style.color='var('+v+')';const c=getComputedStyle(probe).color;document.body.appendChild(probe);return c};
 function fit(c){const W=c.clientWidth,H=c.clientHeight,r=window.devicePixelRatio||1;if(c.width!==Math.round(W*r)||c.height!==Math.round(H*r)){c.width=Math.round(W*r);c.height=Math.round(H*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);return[x,W,H]}
-const dotCol=(o,C)=>Math.abs(o)<=10?C.ok:o<0?C.early:C.late;
+const dotCol=(o,C)=>Math.abs(o)<=U().band?C.ok:o<0?C.early:C.late;
 function drawLane(){
   const c=$('lane'),stage=c.closest('.stage'),[x,W,H]=fit(c);if(!W)return;
   const C={ink:col('--ink',stage),mute:col('--mute',stage),line:col('--line',stage),ok:col('--ok',stage),early:col('--early',stage),late:col('--late',stage),wood:col('--wood',stage)};
-  const pad=22,X=ms=>W/2+Math.max(-R,Math.min(R,ms))/R*(W/2-pad),top=58,bot=H-30;
-  x.fillStyle=C.ok;x.globalAlpha=.13;x.fillRect(X(-10),top-14,X(10)-X(-10),bot-top+14);x.globalAlpha=1;
+  const u=U(),R=u.R,pad=22,X=v=>W/2+Math.max(-R,Math.min(R,v))/R*(W/2-pad),top=58,bot=H-30;
+  x.fillStyle=C.ok;x.globalAlpha=.13;x.fillRect(X(-u.band),top-14,X(u.band)-X(-u.band),bot-top+14);x.globalAlpha=1;
   x.font='14px Barlow, sans-serif';x.textAlign='center';x.textBaseline='top';
-  const step=W<520?30:10;
+  const step=W<520?u.narrow:u.grid;
   for(let m=-R;m<=R;m+=step){x.strokeStyle=C.line;x.lineWidth=1;x.beginPath();x.moveTo(X(m),top-14);x.lineTo(X(m),bot);x.stroke();
-    if(m%(W<520?30:20)===0){x.fillStyle=C.mute;x.fillText(m===0?'click':sgn(m),X(m),bot+8)}}
+    if(m%(W<520?u.narrow:u.lab)===0){x.fillStyle=C.mute;x.fillText(m===0?'click':sgn(m),X(m),bot+8)}}
   x.strokeStyle=C.ink;x.lineWidth=3;x.beginPath();x.moveTo(X(0),top-14);x.lineTo(X(0),bot);x.stroke();
   const last=hits.slice(-16),n=last.length;
   const rowH=(bot-top)/16;
   for(let i=0;i<n;i++){const h=last[i],age=n-1-i,y=top+age*rowH+rowH/2,r=age?6:12;
-    x.globalAlpha=age?Math.max(.12,.7-age/20):1;x.fillStyle=dotCol(h.off,C);x.strokeStyle=x.fillStyle;x.lineWidth=2.5;
-    x.beginPath();x.arc(X(h.off),y,r,0,7);h.muted?x.stroke():x.fill();
-    if(!age){x.globalAlpha=1;x.fillStyle=C.mute;x.font='14px Barlow, sans-serif';x.textBaseline='middle';const lx=X(h.off),right=lx<W-90;
-      x.textAlign=right?'left':'right';x.fillText(sgn(h.off)+' ms',lx+(right?20:-20),y)}}
+    x.globalAlpha=age?Math.max(.12,.7-age/20):1;x.fillStyle=dotCol(val(h),C);x.strokeStyle=x.fillStyle;x.lineWidth=2.5;
+    x.beginPath();x.arc(X(val(h)),y,r,0,7);h.muted?x.stroke():x.fill();
+    if(!age){x.globalAlpha=1;x.fillStyle=C.mute;x.font='14px Barlow, sans-serif';x.textBaseline='middle';const lx=X(val(h)),right=lx<W-90;
+      x.textAlign=right?'left':'right';x.fillText(fmt(val(h)),lx+(right?20:-20),y)}}
   x.globalAlpha=1;
   if(n){const s=stats(),ax=X(s.mean),out=Math.abs(s.mean)>R;
     x.fillStyle=C.wood;x.globalAlpha=.22;x.fillRect(ax-9,top-14,18,bot-top+14);x.globalAlpha=1;
     x.fillRect(ax-2.5,top-14,5,bot-top+14);
-    const t='avg '+sgn(s.mean)+' ms'+(out?(s.mean<0?' ◀':' ▶'):'');x.font='700 24px "Barlow Condensed", sans-serif';
+    const t='avg '+fmt(s.mean)+(out?(s.mean<0?' ◀':' ▶'):'');x.font='700 24px "Barlow Condensed", sans-serif';
     const tw=x.measureText(t).width+22,bx=Math.max(4,Math.min(W-tw-4,ax-tw/2));
     x.beginPath();x.roundRect?x.roundRect(bx,6,tw,34,8):x.rect(bx,6,tw,34);x.fill();
     x.fillStyle='#161817';x.textAlign='center';x.textBaseline='middle';x.fillText(t,bx+tw/2,24)}
@@ -488,11 +495,11 @@ function drawLane(){
 function drawTl(){
   const c=$('tl'),[x,W,H]=fit(c);if(!W)return;
   const C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),ok:col('--ok'),early:col('--early'),late:col('--late'),wood:col('--wood')};
-  const L=52,top=26,bot=H-10,mid=(top+bot)/2,Y=o=>mid-Math.max(-R,Math.min(R,o))/R*(mid-top-6);
-  x.fillStyle=C.ok;x.globalAlpha=.12;x.fillRect(L,Y(10),W-L,Y(-10)-Y(10));x.globalAlpha=1;
+  const u=U(),R=u.R,L=52,top=26,bot=H-10,mid=(top+bot)/2,Y=o=>mid-Math.max(-R,Math.min(R,o))/R*(mid-top-6);
+  x.fillStyle=C.ok;x.globalAlpha=.12;x.fillRect(L,Y(u.band),W-L,Y(-u.band)-Y(u.band));x.globalAlpha=1;
   x.font='14px Barlow, sans-serif';x.textAlign='right';x.textBaseline='middle';
-  for(const m of[-50,-25,0,25,50]){x.strokeStyle=C.line;x.lineWidth=m?1:2;x.beginPath();x.moveTo(L,Y(m));x.lineTo(W,Y(m));x.stroke();x.fillStyle=C.mute;x.fillText(m?sgn(m):'0 ms',L-8,Y(m))}
-  let pts=hits;
+  for(const m of u.tl){x.strokeStyle=C.line;x.lineWidth=m?1:2;x.beginPath();x.moveTo(L,Y(m));x.lineTo(W,Y(m));x.stroke();x.fillStyle=C.mute;x.fillText(m?sgn(m):'0'+u.suf,L-8,Y(m))}
+  let pts=hits.map(h=>({off:val(h),muted:h.muted,block:h.block,bpm:h.bpm,sub:h.sub}));
   if(pts.length>300){const st=pts.length/300,b=[];for(let i=0;i<300;i++){const seg=pts.slice(Math.floor(i*st),Math.floor((i+1)*st));
     b.push({off:seg.reduce((a,h)=>a+h.off,0)/seg.length,muted:seg[0].muted,block:seg[0].block,bpm:seg[0].bpm,sub:seg[0].sub})}pts=b}
   const n=pts.length;if(!n)return;
@@ -550,6 +557,10 @@ function msg(t,err){const m=$('msg');m.textContent=t;m.classList.toggle('err',!!
 /* ---------- controls ---------- */
 function seg(id,vals,key,label,after){const el=$(id);el.innerHTML=vals.map(v=>'<button data-v="'+v+'" aria-pressed="'+(S[key]===v)+'">'+(label?label(v):v)+'</button>').join('');
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=Number(b.dataset.v);save();el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(after)after()}}
+function unitNote(){const sub=running&&cur?cur.sub:S.sub,bpm=running&&cur?cur.bpm:S.bpm,g=60000/bpm/sub;
+  $('unitNote').textContent=S.unit==='pct'?'Timing as a share of the gap between your notes, so it means the same at any tempo. At '+bpm+' BPM in '+SUBN[sub]+' the gap is '+Math.round(g)+' ms, so 1% is '+(g/100).toFixed(1)+' ms.':'Switch to % to compare tempos fairly: 10 ms off matters far more at 160 BPM than at 60.'}
+function drawUnit(){document.querySelectorAll('#unitSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===(S.unit||'ms')))}
+$('unitSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.unit=b.dataset.u;save();drawUnit();renderExercise();renderResults();render()};
 const drawSegs=()=>{seg('barSeg',[2,3,4,5,6,7],'bar',null,buildLights);seg('subSeg',SUBS,'sub',v=>Cap(SUBN[v]),()=>{renderExercise();sendDet()})};
 function renderTabs(){$('tabs').innerHTML=Object.keys(EX).map(m=>'<button role="tab" data-m="'+m+'" aria-selected="'+(S.mode===m)+'">'+EX[m].name+'</button>').join('')}
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b||running)return;S.mode=b.dataset.m;save();renderTabs();renderExercise();showStatus(null);renderResults()};
@@ -558,7 +569,7 @@ function renderExercise(){
   $('ff').innerHTML=ex.fields.map(f=>'<label>'+f.label+(f.type==='num'?'<input type="number" id="f_'+f.k+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" inputmode="numeric" value="'+S[f.k]+'">'
     :'<select id="f_'+f.k+'">'+f.opts.map(o=>'<option value="'+o[0]+'"'+(String(S[f.k])===String(o[0])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>')+'</label>').join('');
   $('stick').textContent=STICK[S.stick]||'';
-  const c=CLEAN[S.clean];$('rule').textContent=S.mode==='free'?'':'A block counts as clean when you hit '+Math.round(c.n*100)+'% of the notes, your average is within \u00b1'+c.a+' ms and your spread is under '+c.s+' ms.';
+  const c=U().clean[S.clean];$('rule').textContent=S.mode==='free'?'':'A block counts as clean when you hit '+Math.round(c.n*100)+'% of the notes, your average is within ±'+c.a+U().suf+' and your spread is under '+c.s+U().suf+'.';
 }
 $('ff').onchange=e=>{const el=e.target,kk=el.id.slice(2),f=EX[S.mode].fields.find(x=>x.k===kk);if(!f)return;
   if(f.type==='num'){const v=Math.max(f.min,Math.min(f.max,Math.round(+el.value)||S[kk]));S[kk]=v;el.value=v}
@@ -577,7 +588,7 @@ $('go').onclick=()=>running?stop():start();
 $('calLoop').onclick=()=>calibrate('loop');$('calTap').onclick=()=>calibrate('tap');
 $('reset').onclick=()=>{if(running)return;hits=[];blk={};example=false;$('res').hidden=true;render()};
 $('clearLog').onclick=()=>{S.log=[];S.pb={};save();renderLog();renderPB()};
-$('copy').onclick=async()=>{const s=stats(),r=results();let t='Pad Coach: '+hits.length+' strokes, average '+sgn(s.mean)+' ms, spread ±'+Math.round(s.sd)+' ms, '+Math.round(s.inb*100)+'% within ±10 ms.';
+$('copy').onclick=async()=>{const s=stats(),r=results();let t='Pad Coach: '+hits.length+' strokes, average '+fmt(s.mean)+', spread '+fmtSd(s.sd)+', '+Math.round(s.inb*100)+'% within ±'+U().band+U().suf+'.';
   if(r.rows.length&&runMode!=='free')t+='\n'+EX[runMode].name+': '+r.rows.filter(x=>x.clean).length+' of '+r.rows.length+' blocks clean'+(Object.keys(r.best).length?'; best clean '+Object.keys(r.best).map(k=>r.best[k]+' BPM '+SUBN[k]).join(', '):'')+'.';
   try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy failed'}setTimeout(()=>$('copy').textContent='Copy summary',1500)};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();running?stop():start()}});
@@ -587,8 +598,8 @@ new MutationObserver(render).observe(document.documentElement,{attributes:true,a
 
 /* example session: 16ths, drags early on, settles, then rushes a little in the silent bars */
 let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
-for(let i=0;i<64;i++){const base=i<16?14-i*.6:i<40?1:-(i-40)*.5;hits.push({t:i*.167,off:base+(rnd()-.5)*14,muted:i>=48&&i%8>=4,bpm:90,sub:4})}
-drawSegs();renderTabs();renderExercise();renderPB();renderLog();buildLights();showStatus(null);render();requestAnimationFrame(frame);
+for(let i=0;i<64;i++){const base=i<16?14-i*.6:i<40?1:-(i-40)*.5;hits.push({t:i*.167,off:base+(rnd()-.5)*14,muted:i>=48&&i%8>=4,bpm:90,sub:4,iv:166.7})}
+drawSegs();drawUnit();renderTabs();renderExercise();renderPB();renderLog();buildLights();showStatus(null);render();requestAnimationFrame(frame);
 }
 </script>
 </body>
