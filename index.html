@@ -209,7 +209,7 @@ summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:44
 {
 const $=id=>document.getElementById(id);
 const KEY='padcoach.v1';
-const DEF={bpm:90,unit:'ms',bar:4,sub:4,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null,mode:'earn',clean:'normal',stick:'RL',
+const DEF={bpm:90,unit:'ms',bar:4,sub:4,subClick:false,accent:true,countIn:true,gap:'0',vol:0.8,sens:0.55,lat:null,mode:'free',clean:'normal',stick:'RL',
   lFrom:80,lTo:120,lStep:4,lBars:4,eFrom:90,eStep:3,eBars:4,eMin:5,pBars:2,pTop:8,bPat:'4-8',bBars:2,bCyc:8,dMin:3,pb:{},log:[]};
 let S=DEF;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
@@ -232,6 +232,9 @@ const fTempo=num('bpm','Tempo (BPM)',30,300);
 const fClean=sel('clean','Clean means',[['strict','Strict'],['normal','Normal'],['loose','Loose']]);
 const fStick=sel('stick','Sticking guide',[['none','None'],['RL','Singles'],['RRLL','Doubles'],['PD','Paradiddles'],['PDD','Paradiddle-diddles']]);
 const EX={
+  free:{name:'Free play',desc:'Your click, your rules: set tempo and notes, and use silent bars in the metronome settings to check you hold time on your own. Nothing is scored block by block.',
+    fields:[fTempo,fNotes,fStick],
+    bar(i){return{bpm:S.bpm,sub:S.sub,muted:gapMuted(i),step:Cap(SUBN[S.sub])}}},
   earn:{name:'Earn the tempo',desc:'The tempo goes up only after a clean block: you hit enough of the notes, your average sits near the click and your spread is tight. Two blocks in a row that aren’t clean drop it back one step. This finds your real top speed, not the one you can fake.',
     fields:[fNotes,num('eFrom','Start (BPM)',30,300),sel('eStep','Step up',[[2,'+2 BPM'],[3,'+3 BPM'],[4,'+4 BPM'],[5,'+5 BPM']]),sel('eBars','Block',[[2,'2 bars'],[4,'4 bars'],[8,'8 bars']]),sel('eMin','Length',[[3,'3 min'],[5,'5 min'],[10,'10 min'],[15,'15 min']]),fClean,fStick],
     bar(i,st,el){
@@ -257,10 +260,8 @@ const EX={
   endurance:{name:'Endurance',desc:'One tempo, one note value, several minutes without stopping. It’s scored minute by minute, so you see when you start to tire, drift or tense up. Pick a tempo about 10% under your best clean one.',
     fields:[fTempo,fNotes,sel('dMin','Length',[[1,'1 min'],[2,'2 min'],[3,'3 min'],[5,'5 min'],[10,'10 min']]),fClean,fStick],
     bar(i,st,el){if(i>0&&el>=S.dMin*60)return null;const m=Math.floor(el/60);
-      return{bpm:S.bpm,sub:S.sub,block:m,blockName:'Minute '+(m+1),step:'Minute '+(m+1)+' of '+S.dMin+' · '+Cap(SUBN[S.sub]),prog:el/(S.dMin*60)}}},
-  free:{name:'Free play',desc:'Your click, your rules: set tempo and notes, and use silent bars in the metronome settings to check you hold time on your own. Nothing is scored block by block.',
-    fields:[fTempo,fNotes,fStick],
-    bar(i){return{bpm:S.bpm,sub:S.sub,muted:gapMuted(i),step:Cap(SUBN[S.sub])}}}
+      return{bpm:S.bpm,sub:S.sub,block:m,blockName:'Minute '+(m+1),step:'Minute '+(m+1)+' of '+S.dMin+' · '+Cap(SUBN[S.sub]),prog:el/(S.dMin*60)}}}
+
 };
 
 const WORKLET=`class O extends AudioWorkletProcessor{
